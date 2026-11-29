@@ -227,6 +227,46 @@ and dummy caches fail the read-back check. A successful local cache probe does n
 establish that a shared cache server is reachable. Every request performs real cache
 operations, so choose probe intervals appropriate for your backend.
 
+### Redis with read replicas
+
+With multiple servers in `LOCATION`, [Django's Redis cache backend][redis-cache] sends
+writes and deletes to the leader and reads from a replica. Replication lag can make
+an immediate read miss the new value or return a value that the probe just deleted.
+This can result in `value_mismatch` or `delete_failed` even when Redis is reachable.
+
+Use a dedicated cache alias that points to the current writable leader and configure
+the probe to use that alias. The application cache can continue to use its replicas.
+
+```python
+import os
+
+redis_leader_url = os.environ["REDIS_CACHE_LEADER_URL"]
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": [redis_leader_url, os.environ["REDIS_CACHE_REPLICA_URL"]],
+    },
+    "probe": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": redis_leader_url,
+        "KEY_PREFIX": "deploy-probes",
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
+    },
+}
+
+DEPLOY_PROBES = {
+    "READY_CHECKS": ["cache"],
+    "CACHES": ["probe"],
+}
+```
+
+Use a writer endpoint that follows the leader after failover if your Redis provider
+offers one. This probe verifies the leader's cache round trip. Replica health and
+replication lag require separate monitoring.
+
+[redis-cache]: https://docs.djangoproject.com/en/6.1/topics/cache/#redis
+
 ## Storage Checks
 
 The builtin `storage` check uses Django storage aliases from `STORAGES`. That means the same probe works for local filesystem storage, S3 backends, and custom storage implementations that honor Django's storage API.

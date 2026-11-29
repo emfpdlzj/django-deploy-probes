@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.7.1
+
+Refresh locked dependencies and document how to probe a Redis-backed Django cache
+that uses read replicas.
+
+### Highlights
+
+- Update the Django lock to 5.2.19 and 6.1.3 for the November security releases.
+- Refresh locked Celery, pytest, and Ruff dependencies and update `setup-uv` to 10.4.0.
+- Document a dedicated leader-only Redis cache alias to avoid probe failures caused
+  by replication lag.
+
+### Upgrade notes
+
+- Update Django in your application's environment to 5.2.19, 6.0.10, 6.1.3, or a
+  later patched version in your supported Django series. See the
+  [Django security announcement](https://www.djangoproject.com/weblog/2026/nov/03/security-releases/).
+- If your cache probe uses a Redis alias with read replicas, configure a
+  [leader-only probe alias](docs/api.md#redis-with-read-replicas).
+
 ## v0.7.0
 
 Add Django cache alias probes and harden compatibility testing, authentication,
